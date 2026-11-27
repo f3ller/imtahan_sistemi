@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Onlayn İmtahan Sistemi</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", sans-serif; background: #f1f3f5; margin: 0; color: #212529; }
+  .wrap { max-width: 860px; margin: 20px auto; padding: 0 14px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { flex: 1; }
+  .card { background: #fff; border: 1px solid #dee2e6; border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  h2, h3, h4 { margin-top: 0; }
+  input[type=text], input[type=number], textarea, select {
+    width: 100%; padding: 9px; font-size: 16px; border: 1px solid #ced4da; border-radius: 6px;
+    margin: 6px 0 10px; font-family: inherit; background: #fff;
+  }
+  textarea { min-height: 70px; resize: vertical; }
+  button { padding: 9px 14px; font-size: 15px; border: none; border-radius: 6px; background: #1971c2; color: #fff; cursor: pointer; font-family: inherit; }
+  button:hover { background: #1864ab; }
+  button.gray { background: #868e96; }
+  button.red { background: #e03131; }
+  button.green { background: #2f9e44; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 0 0 auto; }
+  .opt-row { display: flex; gap: 8px; align-items: center; }
+  .opt-row input[type=text] { flex: 1; }
+  .opt-row input[type=file] { width: 32%; font-size: 13px; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; background: #f8f9fa; border-radius: 6px; margin: 5px 0; }
+  .item span { overflow: hidden; text-overflow: ellipsis; }
+  img.pic { max-width: 100%; max-height: 280px; display: block; margin: 8px 0; border: 1px solid #adb5bd; border-radius: 4px; }
+  .hidden { display: none; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+  .timer { font-size: 20px; color: #1971c2; }
+  .timer.low { color: #e03131; }
+  .option { display: block; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 8px; margin: 8px 0; cursor: pointer; }
+  .option:hover { background: #f1f3f5; }
+  .option.sel { border-color: #1971c2; background: #e7f5ff; }
+  .option input { margin-right: 10px; }
+  .nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .nav button { width: 38px; height: 38px; padding: 0; background: #dee2e6; color: #212529; }
+  .nav button.done { background: #74c0fc; }
+  .nav button.cur { outline: 3px solid #1971c2; }
+  .ok { color: #2b8a3e; font-weight: 600; }
+  .bad { color: #c92a2a; font-weight: 600; }
+  .review { border-left: 4px solid #ced4da; padding: 8px 12px; margin: 10px 0; background: #f8f9fa; }
+  .review.r-ok { border-color: #2f9e44; }
+  .review.r-bad { border-color: #e03131; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid #dee2e6; padding: 6px; text-align: left; }
+  .big { font-size: 34px; font-weight: 700; }
+  .note { font-size: 13px; color: #868e96; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="tabs">
+    <button id="tabExam" onclick="showTab('exam')">İmtahan</button>
+    <button id="tabAdmin" class="gray" onclick="showTab('admin')">Admin paneli</button>
+  </div>
+
+  <!-- ===================== İMTAHAN ===================== -->
+  <div id="examTab">
+
+    <div id="startCard" class="card">
+      <h2>İmtahana başla</h2>
+      <label>Ad, soyad:</label>
+      <input type="text" id="studentName" placeholder="Ad Soyad" />
+      <label>Fənn:</label>
+      <select id="examSubject"></select>
+      <div class="row">
+        <div style="flex:1; min-width:140px">
+          <label>Sual sayı:</label>
+          <input type="number" id="examCount" min="1" value="20" />
+        </div>
+        <div style="flex:1; min-width:140px">
+          <label>Müddət (dəqiqə):</label>
+          <input type="number" id="examMinutes" min="1" value="30" />
+        </div>
+      </div>
+      <button onclick="startExam()">İmtahanı başlat</button>
+      <p class="note">Suallar və cavab variantları hər dəfə təsadüfi sırada verilir.</p>
+    </div>
+
+    <div id="examCard" class="card hidden">
+      <div class="topbar">
+        <div id="examInfo"></div>
+        <div class="timer" id="timer">00:00</div>
+      </div>
+      <h3 id="qText"></h3>
+      <img id="qImg" class="pic hidden" />
+      <div id="qOptions"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="gray" id="prevBtn" onclick="go(-1)">← Əvvəlki</button>
+        <button id="nextBtn" onclick="go(1)">Növbəti →</button>
+        <button class="green" onclick="finishExam(false)" style="margin-left:auto">İmtahanı bitir</button>
+      </div>
+      <div class="nav" id="navGrid"></div>
+    </div>
+
+    <div id="resultCard" class="card hidden">
+      <h2>Nəticə</h2>
+      <div id="resultSummary"></div>
+      <h3>Cavabların təhlili</h3>
+      <div id="reviewList"></div>
+      <button onclick="backToStart()">Yeni imtahan</button>
+    </div>
+  </div>
+
+  <!-- ===================== ADMİN ===================== -->
+  <div id="adminTab" class="hidden">
+
+    <div class="card">
+      <h2>Fənlər</h2>
+      <div class="row">
+        <input type="text" id="newSubject" placeholder="Fənn adı" style="flex:1; width:auto" />
+        <button onclick="addSubject()">Fənn əlavə et</button>
+      </div>
+      <div id="subjectList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Yeni sual</h2>
+      <label>Fənn:</label>
+      <select id="qSubject"></select>
+      <textarea id="qTextInput" placeholder="Sualın mətni..."></textarea>
+      <label>Sual şəkli (istəyə görə):</label>
+      <input type="file" accept="image/*" id="qImageInput" />
+      <label>Variantların sayı:</label>
+      <select id="optCount" onchange="renderOptInputs()">
+        <option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5" selected>5</option>
+      </select>
+      <div id="optInputs"></div>
+      <label>Düzgün cavab:</label>
+      <select id="correctSel"></select>
+      <button onclick="addQuestion()">Sualı əlavə et</button>
+    </div>
+
+    <div class="card">
+      <h2>Suallar</h2>
+      <select id="listSubject" onchange="renderQuestionList()"></select>
+      <div id="questionList"></div>
+      <p class="note">Ümumi sual sayı: <span id="totalCount">0</span></p>
+    </div>
+
+    <div class="card">
+      <h2>PDF-dən sualları yüklə</h2>
+      <label>Fənn:</label>
+      <select id="pdfSubject"></select>
+      <label>PDF faylı:</label>
+      <input type="file" id="pdfFile" accept="application/pdf" onchange="loadPdf(event)" />
+      <label>və ya mətni bura yapışdırın:</label>
+      <textarea id="pdfPaste" placeholder="1. Sual mətni&#10;A) variant&#10;B) variant&#10;..." style="min-height:90px"></textarea>
+      <button class="gray" onclick="parsePasted()">Yapışdırılmış mətni oxu</button>
+      <p class="note" id="pdfStatus"></p>
+      <div id="pdfPreview"></div>
+      <button id="pdfAddBtn" class="green hidden" onclick="addParsed()">Seçilmiş fənnə əlavə et</button>
+    </div>
+
+    <div class="card">
+      <h2>Yedək</h2>
+      <div class="row">
+        <button onclick="exportQuestions()">Sualları export et (JSON)</button>
+        <button class="gray" onclick="document.getElementById('importFile').click()">Import et</button>
+        <button class="red" onclick="clearAllQuestions()">Bütün sualları sil</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hidden" onchange="importQuestions(event)" />
+    </div>
+
+    <div class="card">
+      <h2>İmtahan nəticələri</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button onclick="exportResultsCSV()">CSV yüklə</button>
+        <button class="red" onclick="clearResults()">Nəticələri sil</button>
+      </div>
+      <div style="overflow-x:auto"><table id="resultsTable"></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========== Yaddaş ========== */
+const KEY_Q = "examBank_v2";
+const KEY_R = "examResults_v2";
+let bank = {};      // { fənn: [ {id, text, img, options:[{text,img,correct}] } ] }
+let results = [];
+
+function load() {
+  try { bank = JSON.parse(localStorage.getItem(KEY_Q)) || {}; } catch (e) { bank = {}; }
+  try { results = JSON.parse(localStorage.getItem(KEY_R)) || []; } catch (e) { results = []; }
+}
+function saveBank() {
+  try { localStorage.setItem(KEY_Q, JSON.stringify(bank)); return true; }
+  catch (e) { alert("Yaddaş doludur. Şəkilləri azaldın və ya sualları export edib köhnələri silin."); return false; }
+}
+function saveResults() {
+  try { localStorage.setItem(KEY_R, JSON.stringify(results)); } catch (e) {}
+}
+
+/* ========== Köməkçi ========== */
+function shuffle(arr) { // Fisher-Yates
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  children.forEach(c => e.append(c));
+  return e;
+}
+function readImage(input) { // şəkli kiçildib base64-ə çevirir
+  return new Promise(resolve => {
+    const file = input.files[0];
+    if (!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pad(n) { return String(n).padStart(2, "0"); }
+
+function showTab(t) {
+  const exam = t === "exam";
+  document.getElementById("examTab").classList.toggle("hidden", !exam);
+  document.getElementById("adminTab").classList.toggle("hidden", exam);
+  document.getElementById("tabExam").classList.toggle("gray", !exam);
+  document.getElementById("tabAdmin").classList.toggle("gray", exam);
+  if (!exam) renderResults();
+}
+
+/* ========== Admin: fənlər ========== */
+function subjects() { return Object.keys(bank); }
+
+function refreshSubjects() {
+  ["examSubject", "qSubject", "listSubject", "pdfSubject"].forEach(id => {
+    const s = document.getElementById(id);
+    const prev = s.value;
+    s.innerHTML = "";
+    subjects().forEach(n => s.append(el("option", { value: n, textContent: `${n} (${bank[n].length})` })));
+    if (subjects().includes(prev)) s.value = prev;
+  });
+  const list = document.getElementById("subjectList");
+  list.innerHTML = "";
+  subjects().forEach(n => {
+    const b = el("button", { className: "red", textContent: "Sil" });
+    b.addEventListener("click", () => deleteSubject(n));
+    list.append(el("div", { className: "item" }, el("span", { textContent: `${n} — ${bank[n].length} sual` }), b));
+  });
+  document.getElementById("totalCount").textContent = subjects().reduce((s, n) => s + bank[n].length, 0);
+  renderQuestionList();
+}
+
+function addSubject() {
+  const inp = document.getElementById("newSubject");
+  const name = inp.value.trim();
+  if (!name) return alert("Fənn adı boş ola bilməz.");
+  if (bank[name]) return alert("Bu fənn artıq var.");
+  bank[name] = [];
+  if (saveBank()) { inp.value = ""; refreshSubjects(); }
+}
+function deleteSubject(n) {
+  if (!confirm(`"${n}" fənni və bütün sualları silinsin?`)) return;
+  delete bank[n];
+  saveBank(); refreshSubjects();
+}
+
+/* ========== Admin: sual əlavə etmə ========== */
+function renderOptInputs() {
+  const count = +document.getElementById("optCount").value;
+  const box = document.getElementById("optInputs");
+  const sel = document.getElementById("correctSel");
+  box.innerHTML = ""; sel.innerHTML = "";
+  for (let i = 0; i < count; i++) {
+    const L = String.fromCharCode(65 + i);
+    box.append(el("div", { className: "opt-row" },
+      el("input", { type: "text", id: "ot" + i, placeholder: "Variant " + L }),
+      el("input", { type: "file", id: "oi" + i, accept: "image/*" })
+    ));
+    sel.append(el("option", { value: i, textContent: L }));
+  }
+}
+
+async function addQuestion() {
+  const subject = document.getElementById("qSubject").value;
+  if (!subject) return alert("Əvvəlcə fənn əlavə edin və seçin.");
+  const text = document.getElementById("qTextInput").value.trim();
+  if (!text) return alert("Sual mətni boşdur.");
+  const count = +document.getElementById("optCount").value;
+  const correctIdx = +document.getElementById("correctSel").value;
+
+  const img = await readImage(document.getElementById("qImageInput"));
+  const options = [];
+  for (let i = 0; i < count; i++) {
+    const t = document.getElementById("ot" + i).value.trim();
+    const im = await readImage(document.getElementById("oi" + i));
+    if (!t && !im) return alert(`${String.fromCharCode(65 + i)} variantı boşdur.`);
+    options.push({ text: t, img: im, correct: i === correctIdx });
+  }
+  bank[subject].push({ id: uid(), text, img, options });
+  if (!saveBank()) { bank[subject].pop(); return; }
+
+  document.getElementById("qTextInput").value = "";
+  document.getElementById("qImageInput").value = "";
+  renderOptInputs();
+  refreshSubjects();
+}
+
+function renderQuestionList() {
+  const s = document.getElementById("listSubject").value;
+  const box = document.getElementById("questionList");
+  box.innerHTML = "";
+  (bank[s] || []).forEach((q, i) => {
+    const b = el("button", { className: "red", textContent: "Sil" });
+    b.addEventListener("click", () => {
+      if (!confirm("Bu sual silinsin?")) return;
+      bank[s].splice(i, 1); saveBank(); refreshSubjects();
+    });
+    box.append(el("div", { className: "item" }, el("span", { textContent: `${i + 1}. ${q.text}` }), b));
+  });
+}
+
+/* ========== Export / Import ========== */
+function download(name, content, type) {
+  const a = el("a", { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+  document.body.append(a); a.click(); a.remove();
+}
+function exportQuestions() {
+  download("suallar.json", JSON.stringify(bank), "application/json");
+}
+function importQuestions(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      for (const subj in data) {
+        if (!Array.isArray(data[subj])) throw new Error("format");
+        if (!bank[subj]) bank[subj] = [];
+        data[subj].forEach(q => { q.id = uid(); bank[subj].push(q); });
+      }
+      saveBank(); refreshSubjects();
+      alert("Import tamamlandı.");
+    } catch (e) { alert("Fayl formatı səhvdir."); }
+    ev.target.value = "";
+  };
+  r.readAsText(f);
+}
+function clearAllQuestions() {
+  if (!confirm("Bütün suallar silinsin?")) return;
+  for (const s in bank) bank[s] = [];
+  saveBank(); refreshSubjects();
+}
+
+/* ========== İmtahan ========== */
+let exam = null;
+let timerId = null;
+
+function startExam() {
+  const name = document.getElementById("studentName").value.trim();
+  const subject = document.getElementById("examSubject").value;
+  if (!name) return alert("Ad və soyadı daxil edin.");
+  if (!subject || !bank[subject].length) return alert("Bu fənn üçün sual yoxdur.");
+  let n = Math.max(1, +document.getElementById("examCount").value || 1);
+  n = Math.min(n, bank[subject].length);
+  const minutes = Math.max(1, +document.getElementById("examMinutes").value || 1);
+
+  const picked = shuffle(bank[subject]).slice(0, n);           // suallar qarışır
+  exam = {
+    student: name, subject,
+    items: picked.map(q => ({
+      q,
+      options: shuffle(q.options),                              // variantlar qarışır
+      selected: null
+    })),
+    idx: 0,
+    endTime: Date.now() + minutes * 60000,
+    startedAt: new Date().toISOString()
+  };
+
+  document.getElementById("startCard").classList.add("hidden");
+  document.getElementById("resultCard").classList.add("hidden");
+  document.getElementById("examCard").classList.remove("hidden");
+  window.addEventListener("beforeunload", warnLeave);
+  tick();
+  timerId = setInterval(tick, 500);
+  renderQuestion();
+}
+function warnLeave(e) { e.preventDefault(); e.returnValue = ""; }
+
+function tick() {
+  const left = Math.max(0, exam.endTime - Date.now());
+  const s = Math.ceil(left / 1000);
+  const t = document.getElementById("timer");
+  t.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+  t.classList.toggle("low", s <= 60);
+  if (left <= 0) finishExam(true);
+}
+
+function renderQuestion() {
+  const it = exam.items[exam.idx];
+  document.getElementById("examInfo").textContent =
+    `Sual ${exam.idx + 1} / ${exam.items.length}`;
+  document.getElementById("qText").textContent = `${exam.idx + 1}. ${it.q.text}`;
+  const qi = document.getElementById("qImg");
+  if (it.q.img) { qi.src = it.q.img; qi.classList.remove("hidden"); } else qi.classList.add("hidden");
+
+  const box = document.getElementById("qOptions");
+  box.innerHTML = "";
+  it.options.forEach((o, i) => {
+    const L = String.fromCharCode(65 + i);            // ekranda həmişə A, B, C...
+    const radio = el("input", { type: "radio", name: "ans", checked: it.selected === i });
+    const label = el("label", { className: "option" + (it.selected === i ? " sel" : "") }, radio);
+    if (o.text) label.append(`${L}) ${o.text}`); else label.append(`${L})`);
+    if (o.img) label.append(el("img", { src: o.img, className: "pic" }));
+    radio.addEventListener("change", () => { it.selected = i; renderQuestion(); });
+    box.append(label);
+  });
+
+  document.getElementById("prevBtn").disabled = exam.idx === 0;
+  document.getElementById("nextBtn").disabled = exam.idx === exam.items.length - 1;
+
+  const nav = document.getElementById("navGrid");
+  nav.innerHTML = "";
+  exam.items.forEach((x, i) => {
+    const b = el("button", { textContent: i + 1 });
+    if (x.selected !== null) b.classList.add("done");
+    if (i === exam.idx) b.classList.add("cur");
+    b.addEventListener("click", () => { exam.idx = i; renderQuestion(); });
+    nav.append(b);
+  });
+}
+function go(d) {
+  exam.idx = Math.min(exam.items.length - 1, Math.max(0, exam.idx + d));
+  renderQuestion();
+}
+
+function finishExam(auto) {
+  if (!exam) return;
+  if (!auto) {
+    const unanswered = exam.items.filter(x => x.selected === null).length;
+    const msg = unanswered
+      ? `${unanswered} sual cavabsızdır. İmtahanı bitirmək istəyirsiniz?`
+      : "İmtahanı bitirmək istəyirsiniz?";
+    if (!confirm(msg)) return;
+  }
+  clearInterval(timerId);
+  window.removeEventListener("beforeunload", warnLeave);
+
+  let correct = 0, wrong = 0, empty = 0;
+  exam.items.forEach(x => {
+    if (x.selected === null) empty++;
+    else if (x.options[x.selected].correct) correct++;
+    else wrong++;
+  });
+  const total = exam.items.length;
+  const percent = Math.round(correct / total * 100);
+
+  results.push({
+    date: new Date().toLocaleString("az-AZ"),
+    student: exam.student, subject: exam.subject,
+    total, correct, wrong, empty, percent
+  });
+  saveResults();
+
+  document.getElementById("examCard").classList.add("hidden");
+  document.getElementById("resultCard").classList.remove("hidden");
+
+  const sum = document.getElementById("resultSummary");
+  sum.innerHTML = "";
+  sum.append(
+    el("div", { className: "big", textContent: `${percent}%` }),
+    el("p", { textContent: `${exam.student} — ${exam.subject}${auto ? " (vaxt bitdi)" : ""}` }),
+    el("p", {}, el("span", { className: "ok", textContent: `Düzgün: ${correct}` }), "   ",
+      el("span", { className: "bad", textContent: `Səhv: ${wrong}` }), `   Cavabsız: ${empty}   Cəmi: ${total}`)
+  );
+
+  const rev = document.getElementById("reviewList");
+  rev.innerHTML = "";
+  exam.items.forEach((x, i) => {
+    const isOk = x.selected !== null && x.options[x.selected].correct;
+    const box = el("div", { className: "review " + (isOk ? "r-ok" : "r-bad") });
+    box.append(el("div", { textContent: `${i + 1}. ${x.q.text}` }));
+    if (x.q.img) box.append(el("img", { src: x.q.img, className: "pic" }));
+    x.options.forEach((o, k) => {
+      const L = String.fromCharCode(65 + k);
+      let cls = "", mark = "";
+      if (o.correct) { cls = "ok"; mark = " ✔"; }
+      else if (x.selected === k) { cls = "bad"; mark = " ✘ (sizin cavab)"; }
+      const line = el("div", { className: cls, textContent: `${L}) ${o.text || "[şəkil]"}${mark}` });
+      box.append(line);
+      if (o.img) box.append(el("img", { src: o.img, className: "pic" }));
+    });
+    if (x.selected === null) box.append(el("div", { className: "bad", textContent: "Cavab verilməyib" }));
+    rev.append(box);
+  });
+  exam = null;
+}
+
+function backToStart() {
+  document.getElementById("resultCard").classList.add("hidden");
+  document.getElementById("startCard").classList.remove("hidden");
+}
+
+/* ========== Nəticələr ========== */
+function renderResults() {
+  const t = document.getElementById("resultsTable");
+  t.innerHTML = "";
+  const head = el("tr");
+  ["Tarix", "Ad", "Fənn", "Düz", "Səhv", "Boş", "%"].forEach(h => head.append(el("th", { textContent: h })));
+  t.append(head);
+  results.slice().reverse().forEach(r => {
+    const tr = el("tr");
+    [r.date, r.student, r.subject, r.correct, r.wrong, r.empty, r.percent + "%"]
+      .forEach(v => tr.append(el("td", { textContent: v })));
+    t.append(tr);
+  });
+}
+function exportResultsCSV() {
+  const rows = [["Tarix", "Ad", "Fənn", "Cəmi", "Düzgün", "Səhv", "Boş", "Faiz"]];
+  results.forEach(r => rows.push([r.date, r.student, r.subject, r.total, r.correct, r.wrong, r.empty, r.percent]));
+  const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  download("neticeler.csv", csv, "text/csv;charset=utf-8");
+}
+function clearResults() {
+  if (!confirm("Bütün nəticələr silinsin?")) return;
+  results = []; saveResults(); renderResults();
+}
+
+/* ========== PDF-dən import ========== */
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+let parsedQs = [];
+
+function parseQuestions(raw) {
+  let text = raw.replace(/\r/g, "").replace(/[ \t]+/g, " ");
+
+  // Cavab açarı bölməsi (PDF-in sonunda: "Cavablar", "Cavab açarı", "Açar" ...)
+  const keyMap = {};
+  const heads = [...text.matchAll(/^\s*(cavab(lar)?\s*açar[ıi]?|düzgün\s*cavablar|cavablar|açar|answers?(\s*key)?)\s*:?\s*$/gim)];
+  if (heads.length) {
+    const idx = heads[heads.length - 1].index;
+    const keyText = text.slice(idx);
+    text = text.slice(0, idx);
+    for (const k of keyText.matchAll(/(\d{1,3})\s*[-–.):=]?\s*([A-Ea-e])(?![A-Za-zƏəÖöÜüĞğIıŞşÇç])/g)) {
+      keyMap[+k[1]] = k[2].toUpperCase();
+    }
+  }
+
+  // Eyni sətirdəki variantları ayır: "A) ... B) ... C) ..."
+  text = text.replace(/\s+([B-Eb-e])\)\s/g, "\n$1) ");
+
+  const qs = [];
+  let cur = null, target = null; // target: mətn əlavə olunan yer
+  for (let line of text.split("\n")) {
+    line = line.trim();
+    if (!line) continue;
+
+    let m = line.match(/^(düzgün\s*)?cavab\s*[:\-]\s*([A-Ea-e])\b/i);
+    if (m && cur) { cur.inline = m[2].toUpperCase(); continue; }
+
+    const mo = line.match(/^([*+✓✔])?\s*\(?([A-Ea-e])\s*[.)]\s*(.*)$/);
+    if (mo && cur && mo[2].toUpperCase().charCodeAt(0) === 65 + cur.options.length) {
+      const opt = { text: mo[3].trim(), marked: !!mo[1] };
+      cur.options.push(opt);
+      target = opt;
+      continue;
+    }
+
+    const mq = line.match(/^(\d{1,3})\s*[.)]\s*(.*)$/);
+    if (mq && (!cur || cur.options.length >= 2)) {
+      cur = { num: +mq[1], text: mq[2].trim(), options: [] };
+      qs.push(cur);
+      target = cur;
+      continue;
+    }
+
+    if (target) target.text = (target.text + " " + line).trim(); // davam edən sətir
+  }
+
+  return qs.filter(q => q.text && q.options.length >= 2).map(q => {
+    let correct = q.options.findIndex(o => o.marked);
+    if (correct < 0 && q.inline) correct = q.inline.charCodeAt(0) - 65;
+    if (correct < 0 && keyMap[q.num]) correct = keyMap[q.num].charCodeAt(0) - 65;
+    if (correct >= q.options.length) correct = -1;
+    return { num: q.num, text: q.text, options: q.options.map(o => o.text), correct };
+  });
+}
+
+/*
+  Bu PDF formatı üçün xüsusi oxuma:
+  - "Sual N" sətri yeni sualın başlanğıcıdır
+  - Variantlar sola doğru girintili olur və qarşısında dairə (radio) var
+  - Düzgün cavab dairənin içindəki nöqtə ilə göstərilir (mətn kimi oxunmur, ona görə
+    səhifə şəkil kimi çəkilir və nöqtənin pikselinə baxılır)
+  - Səhifənin yuxarı və aşağı hissəsindəki başlıq/altlıq atılır
+  - Sualla variantlar arasında şəkil varsa, kəsilib sual şəkli kimi saxlanır
+*/
+async function parsePdfExam(file, onProgress) {
+  const S = 2; // render miqyası (piksel / nöqtə)
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const qs = [];
+  let cur = null, opt = null;
+
+  for (let pn = 1; pn <= pdf.numPages; pn++) {
+    if (onProgress) onProgress(pn, pdf.numPages);
+    const page = await pdf.getPage(pn);
+    const vp = page.getViewport({ scale: S });
+    const vp1 = page.getViewport({ scale: 1 });
+    const H = vp1.height;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(vp.width);
+    canvas.height = Math.ceil(vp.height);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    const W = canvas.width, CH = canvas.height;
+    const px = ctx.getImageData(0, 0, W, CH).data;
+    const gray = (x, y) => {
+      if (x < 0 || y < 0 || x >= W || y >= CH) return 255;
+      const i = (y * W + x) * 4;
+      return (px[i] + px[i + 1] + px[i + 2]) / 3;
+    };
+
+    // Sualla birinci variant arasında şəkil varsa kəs
+    const cropAbove = (q, firstBase) => {
+      let top;
+      if (q.last && q.last.pn === pn) top = q.last.base + 4;
+      else if (q.hp === pn) top = q.hb + 3;
+      else top = 26;
+      const bottom = firstBase - 13;
+      if (bottom - top < 14) return null;
+      const y1 = Math.max(0, Math.floor(top * S)), y2 = Math.min(CH - 1, Math.floor(bottom * S));
+      const x1 = Math.floor(30 * S), x2 = Math.min(W - 1, Math.floor((vp1.width - 30) * S));
+      let minX = 1e9, maxX = -1, minY = 1e9, maxY = -1;
+      for (let y = y1; y <= y2; y++) {
+        for (let x = x1; x <= x2; x++) {
+          if (gray(x, y) < 245) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0 || maxX - minX < 20 || maxY - minY < 12) return null;
+      const pad = 6;
+      const sx = Math.max(0, minX - pad), sy = Math.max(0, minY - pad);
+      const sw = Math.min(W - sx, maxX - minX + 2 * pad), sh = Math.min(CH - sy, maxY - minY + 2 * pad);
+      const out = document.createElement("canvas");
+      out.width = sw; out.height = sh;
+      const octx = out.getContext("2d");
+      octx.fillStyle = "#fff"; octx.fillRect(0, 0, sw, sh);
+      octx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      return out.toDataURL("image/jpeg", 0.88);
+    };
+
+    // Mətni sətirlərə böl
+    const tc = await page.getTextContent();
+    const rows = [];
+    tc.items.forEach(it => {
+      if (!it.str || !it.str.trim()) return;
+      const base = H - it.transform[5], x = it.transform[4];
+      let r = rows.find(r => Math.abs(r.base - base) < 2);
+      if (!r) { r = { base, parts: [] }; rows.push(r); }
+      r.parts.push({ x, w: it.width, s: it.str });
+    });
+    rows.sort((a, b) => a.base - b.base);
+
+    for (const r of rows) {
+      r.parts.sort((a, b) => a.x - b.x);
+      let txt = "", end = null;
+      for (const p of r.parts) {
+        if (end !== null && p.x - end > 1 && !txt.endsWith(" ") && !p.s.startsWith(" ")) txt += " ";
+        txt += p.s; end = p.x + p.w;
+      }
+      txt = txt.replace(/\s+/g, " ").trim();
+      if (!txt) continue;
+      const base = r.base, x0 = r.parts[0].x;
+
+      // başlıq və altlığı at
+      if (base < 38 || base > H - 30) continue;
+      if (/^\d+\.\d+\.\d+\.\d+:\d+/.test(txt) || /İmtahan sistemi$/.test(txt)) continue;
+
+      const mh = txt.match(/^Sual (\d+)$/);
+      if (mh) {
+        cur = { num: +mh[1], q: [], opts: [], hp: pn, hb: base, last: null, img: null };
+        qs.push(cur); opt = null;
+        continue;
+      }
+      if (!cur) continue;
+
+      if (x0 >= 50) {
+        // variantın solunda dairə (radio) var?
+        const y0 = Math.round((base - 4.9) * S);
+        let ring = 255;
+        for (let yy = y0 - 3; yy <= y0 + 3; yy++)
+          for (let xx = Math.floor(44.2 * S); xx <= Math.floor(45.8 * S) + 1; xx++)
+            ring = Math.min(ring, gray(xx, yy));
+        if (ring < 253) {
+          let sum = 0, n = 0;
+          for (let yy = y0 - 1; yy <= y0 + 1; yy++)
+            for (let xx = Math.round(48.6 * S); xx <= Math.round(49.8 * S); xx++) { sum += gray(xx, yy); n++; }
+          opt = { t: txt, sel: sum / n < 235 };   // dairənin ortası dolu = düzgün cavab
+          cur.opts.push(opt);
+          if (cur.opts.length === 1) cur.img = cropAbove(cur, base);
+          continue;
+        }
+        if (opt) { opt.t += " " + txt; continue; }   // variantın davamı
+      }
+      cur.q.push(txt);
+      if (!cur.opts.length) cur.last = { pn, base };
+    }
+    canvas.width = canvas.height = 0;
+  }
+
+  const list = [], skipped = [];
+  qs.forEach(q => {
+    if (q.opts.length < 2) { skipped.push(q.num); return; }
+    let text = q.q.join(" ").trim();
+    if (!text) text = q.img ? "Aşağıdakı şəkilə əsasən cavab verin." : "(sual mətni oxunmadı)";
+    list.push({
+      num: q.num, text, img: q.img,
+      options: q.opts.map(o => o.t),
+      correct: q.opts.findIndex(o => o.sel)
+    });
+  });
+  return { list, skipped };
+}
+
+async function loadPdf(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const st = document.getElementById("pdfStatus");
+  if (!window.pdfjsLib) { st.textContent = "PDF kitabxanası yüklənmədi. İnternet bağlantısını yoxlayın."; return; }
+  st.textContent = "PDF oxunur...";
+  try {
+    const res = await parsePdfExam(f, (i, n) => { st.textContent = `Səhifə ${i}/${n} oxunur...`; });
+    showParsed(res.list, res.skipped);
+  } catch (e) {
+    st.textContent = "PDF oxuna bilmədi: " + e.message;
+  }
+  ev.target.value = "";
+}
+function parsePasted() {
+  const raw = document.getElementById("pdfPaste").value;
+  showParsed(parseQuestions(raw));
+}
+
+function showParsed(list, skipped) {
+  skipped = skipped || [];
+  parsedQs = list;
+  const st = document.getElementById("pdfStatus");
+  const box = document.getElementById("pdfPreview");
+  const btn = document.getElementById("pdfAddBtn");
+  box.innerHTML = "";
+  if (!list.length) {
+    st.textContent = "Sual tapılmadı. PDF skan şəkildirsə, mətn oxunmaz.";
+    btn.classList.add("hidden");
+    return;
+  }
+  const missing = list.filter(q => q.correct < 0).length;
+  const withImg = list.filter(q => q.img).length;
+  let msg = `${list.length} sual tapıldı` + (withImg ? ` (${withImg} sualda şəkil var)` : "") + ".";
+  msg += missing ? ` ${missing} sualın düzgün cavabı təyin olunmayıb (qırmızı), aşağıdan seçin.` : " Hamısının düzgün cavabı təyin olunub.";
+  if (skipped.length) msg += ` Oxunmadı (variantlar şəkildir, əl ilə əlavə edin): Sual ${skipped.join(", ")}.`;
+  st.textContent = msg;
+
+  list.forEach((q, qi) => {
+    const sel = el("select", {});
+    sel.append(el("option", { value: -1, textContent: "— düzgün cavabı seçin —" }));
+    q.options.forEach((o, i) => sel.append(el("option", { value: i, textContent: String.fromCharCode(65 + i) })));
+    sel.value = q.correct;
+    const item = el("div", { className: "review " + (q.correct < 0 ? "r-bad" : "r-ok") });
+    sel.addEventListener("change", () => {
+      q.correct = +sel.value;
+      item.className = "review " + (q.correct < 0 ? "r-bad" : "r-ok");
+    });
+    item.append(el("div", { textContent: `${q.num ? "Sual " + q.num + ". " : (qi + 1) + ". "}${q.text}` }));
+    if (q.img) item.append(el("img", { src: q.img, className: "pic" }));
+    q.options.forEach((o, i) => item.append(el("div", { textContent: `${String.fromCharCode(65 + i)}) ${o}` })));
+    item.append(sel);
+    box.append(item);
+  });
+  btn.classList.remove("hidden");
+}
+
+function addParsed() {
+  const subject = document.getElementById("pdfSubject").value;
+  if (!subject) return alert("Əvvəlcə fənn əlavə edin və seçin.");
+  const bad = parsedQs.filter(q => q.correct < 0).length;
+  if (bad && !confirm(`${bad} sualın düzgün cavabı yoxdur, onlar əlavə olunmayacaq. Davam edək?`)) return;
+  const ready = parsedQs.filter(q => q.correct >= 0);
+  const backup = bank[subject].length;
+  ready.forEach(q => bank[subject].push({
+    id: uid(), text: q.text, img: q.img || null,
+    options: q.options.map((t, i) => ({ text: t, img: null, correct: i === q.correct }))
+  }));
+  if (!saveBank()) { bank[subject].length = backup; return; }
+  parsedQs = [];
+  document.getElementById("pdfPreview").innerHTML = "";
+  document.getElementById("pdfAddBtn").classList.add("hidden");
+  document.getElementById("pdfStatus").textContent = `${ready.length} sual "${subject}" fənninə əlavə olundu.`;
+  refreshSubjects();
+}
+
+/* ========== Başlanğıc ========== */
+load();
+refreshSubjects();
+renderOptInputs();
+</script>
+</body>
+</html>
